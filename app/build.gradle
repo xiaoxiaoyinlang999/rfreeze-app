@@ -55,3 +55,8 @@ android {
 dependencies {
     // 仅 Kotlin 标准库；HTTP/JSON 全部手写或用 framework 自带（org.json）
 }
+
+afterEvaluate {
+    def bt = android.buildTypes.debug
+    println "[rfreeze-sign] afterEvaluate: debug.signingConfig=${bt.signingConfig?.name ?: 'null'}"
+}
