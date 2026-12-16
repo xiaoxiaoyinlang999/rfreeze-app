@@ -1,0 +1,13 @@
+# 构建产物
+build/
+.gradle/
+local.properties
+*.apk
+
+# 签名密钥不进仓库
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml

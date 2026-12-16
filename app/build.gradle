@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'io.silverwolf.rfreeze'
+    compileSdk 34
+
+    // 签名密钥不进仓库：从环境变量读取 PKCS#12 keystore，
+    // 未设置时回退默认 debug 签名（本地/CI 无密钥也能构建）
+    def ksFile = System.getenv('RFREEZE_KS')
+    def ksPass = System.getenv('RFREEZE_KS_PASS')
+    signingConfigs {
+        if (ksFile && ksPass && file(ksFile).exists()) {
+            rfreeze {
+                storeFile file(ksFile)
+                storePassword ksPass
+                storeType 'PKCS12'
+                keyAlias 'rfreeze'
+                keyPassword ksPass
+            }
+        }
+    }
+
+    defaultConfig {
+        applicationId "io.silverwolf.rfreeze"
+        minSdk 26
+        targetSdk 34
+        versionCode 12
+        versionName "0.4.4"
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.findByName('rfreeze') ?: signingConfigs.debug
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.findByName('rfreeze') ?: signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    // 仅 Kotlin 标准库；HTTP/JSON 全部手写或用 framework 自带（org.json）
+}
