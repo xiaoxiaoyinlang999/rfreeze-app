@@ -5,6 +5,9 @@ on: push
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # 提升到 job 级，step 条件才能读到（step 级 env 在 if 求值时不存在）
+      RFREEZE_KS_PASS: ${{ secrets.RFREEZE_KS_PASS }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -13,8 +16,7 @@ jobs:
       - name: restore signing key
         env:
           RFREEZE_KEYSTORE_B64: ${{ secrets.RFREEZE_KEYSTORE_B64 }}
-          RFREEZE_KS_PASS: ${{ secrets.RFREEZE_KS_PASS }}
-        if: env.RFREEZE_KEYSTORE_B64 != ''
+        if: env.RFREEZE_KS_PASS != ''
         run: |
           mkdir -p "$RUNNER_TEMP"
           echo "$RFREEZE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rfreeze.keystore"
@@ -33,8 +35,6 @@ jobs:
           gradle-version: '8.9'
 
       - name: assemble debug apk
-        env:
-          RFREEZE_KS_PASS: ${{ secrets.RFREEZE_KS_PASS }}
         run: gradle assembleDebug --no-daemon
 
       - name: upload apk artifact
