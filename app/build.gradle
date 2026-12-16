@@ -11,7 +11,6 @@ android {
     // 未设置时回退默认 debug 签名（本地/CI 无密钥也能构建）
     def ksFile = System.getenv('RFREEZE_KS')
     def ksPass = System.getenv('RFREEZE_KS_PASS')
-    println "[rfreeze-sign] ksFile=${ksFile} ksPassSet=${ksPass != null && ksPass.length() > 0}"
     signingConfigs {
         if (ksFile && ksPass && file(ksFile).exists()) {
             rfreeze {
@@ -23,7 +22,6 @@ android {
             }
         }
     }
-    println "[rfreeze-sign] rfreezeConfigFound=${signingConfigs.findByName('rfreeze') != null}"
 
     defaultConfig {
         applicationId "io.silverwolf.rfreeze"
@@ -54,9 +52,4 @@ android {
 
 dependencies {
     // 仅 Kotlin 标准库；HTTP/JSON 全部手写或用 framework 自带（org.json）
-}
-
-afterEvaluate {
-    def bt = android.buildTypes.debug
-    println "[rfreeze-sign] afterEvaluate: debug.signingConfig=${bt.signingConfig?.name ?: 'null'}"
 }

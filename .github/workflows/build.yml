@@ -37,19 +37,8 @@ jobs:
       - name: assemble debug apk
         run: gradle assembleDebug --no-daemon
 
-      - name: diag signing identity
-        env:
-          RFREEZE_KS_PASS: ${{ secrets.RFREEZE_KS_PASS }}
+      - name: verify signing cert
         run: |
-          echo "== secret keystore file sha256 =="
-          sha256sum "$RFREEZE_KS"
-          echo "== keystore cert (keytool) =="
-          keytool -list -v -keystore "$RFREEZE_KS" -storepass "$RFREEZE_KS_PASS" -storetype PKCS12 2>/dev/null | grep -E "Alias name|SHA256:" | head -6
-          echo "== runner debug keystore =="
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | head -4 || echo no-debug-ks
-          echo "== APK META-INF entries =="
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep META-INF || true
-          echo "== APK v2 cert sha256 =="
           python3 - <<'PYEOF'
           import struct, hashlib
           data = open('app/build/outputs/apk/debug/app-debug.apk','rb').read()
@@ -72,14 +61,18 @@ jobs:
                       flen = struct.unpack('<I', signer[o:o+4])[0]; field = signer[o+4:o+4+flen]
                       if idx == 0: sd = field
                       o += 4 + flen
-                  cs = None; o = 0
+                  o = 0
                   for idx in range(3):
                       flen = struct.unpack('<I', sd[o:o+4])[0]; field = sd[o+4:o+4+flen]
-                      if idx == 1: cs = field
+                      if idx == 1: cfield = field
                       o += 4 + flen
-                  clen = struct.unpack('<I', cs[:4])[0]; cl = cs[4:4+clen]
-                  cerlen = struct.unpack('<I', cl[:4])[0]
-                  print('APK v2 cert sha256:', hashlib.sha256(cl[4:4+cerlen]).hexdigest())
+                  clen = struct.unpack('<I', cfield[:4])[0]
+                  body = cfield[4:4+clen]
+                  # DER 顶层 SEQUENCE：30 82 <len_hi> <len_lo>，总长 = 4 + 内容长
+                  der_len = 4 + ((body[2] << 8) | body[3])
+                  cert = body[:der_len]
+                  print('APK signing cert sha256:', hashlib.sha256(cert).hexdigest())
+                  print('cert DER size:', der_len)
                   break
               p += 8 + plen
           PYEOF
