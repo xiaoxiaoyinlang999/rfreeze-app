@@ -37,6 +37,53 @@ jobs:
       - name: assemble debug apk
         run: gradle assembleDebug --no-daemon
 
+      - name: diag signing identity
+        env:
+          RFREEZE_KS_PASS: ${{ secrets.RFREEZE_KS_PASS }}
+        run: |
+          echo "== secret keystore file sha256 =="
+          sha256sum "$RFREEZE_KS"
+          echo "== keystore cert (keytool) =="
+          keytool -list -v -keystore "$RFREEZE_KS" -storepass "$RFREEZE_KS_PASS" -storetype PKCS12 2>/dev/null | grep -E "Alias name|SHA256:" | head -6
+          echo "== runner debug keystore =="
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | head -4 || echo no-debug-ks
+          echo "== APK META-INF entries =="
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep META-INF || true
+          echo "== APK v2 cert sha256 =="
+          python3 - <<'PYEOF'
+          import struct, hashlib
+          data = open('app/build/outputs/apk/debug/app-debug.apk','rb').read()
+          eocd = data.rfind(b'PK\x05\x06')
+          cd_off = struct.unpack('<I', data[eocd+16:eocd+20])[0]
+          m2 = cd_off - 16
+          assert data[m2:cd_off] == b'APK Sig Block 42', 'no v2 block'
+          s2 = struct.unpack('<Q', data[m2-8:m2])[0]
+          ps, pe = cd_off - s2, m2 - 8
+          p = ps
+          while p < pe:
+              plen = struct.unpack('<Q', data[p:p+8])[0]
+              pid = struct.unpack('<I', data[p+8:p+12])[0]
+              val = data[p+12:p+8+plen]
+              if pid == 0x7109871a:
+                  total = struct.unpack('<I', val[:4])[0]; seq = val[4:4+total]
+                  slen = struct.unpack('<I', seq[:4])[0]; signer = seq[4:4+slen]
+                  o = 0; sd = None
+                  for idx in range(3):
+                      flen = struct.unpack('<I', signer[o:o+4])[0]; field = signer[o+4:o+4+flen]
+                      if idx == 0: sd = field
+                      o += 4 + flen
+                  cs = None; o = 0
+                  for idx in range(3):
+                      flen = struct.unpack('<I', sd[o:o+4])[0]; field = sd[o+4:o+4+flen]
+                      if idx == 1: cs = field
+                      o += 4 + flen
+                  clen = struct.unpack('<I', cs[:4])[0]; cl = cs[4:4+clen]
+                  cerlen = struct.unpack('<I', cl[:4])[0]
+                  print('APK v2 cert sha256:', hashlib.sha256(cl[4:4+cerlen]).hexdigest())
+                  break
+              p += 8 + plen
+          PYEOF
+
       - name: upload apk artifact
         uses: actions/upload-artifact@v4
         with:
